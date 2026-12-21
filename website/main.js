@@ -7,6 +7,36 @@
       var card = document.createElement(r.url ? 'a' : 'div');
       card.className = 'review';
       if (r.url) { card.href = r.url; card.target = '_blank'; card.rel = 'noopener'; }
+
+      var head = document.createElement('div');
+      head.className = 'rhead';
+      var initials = document.createElement('span');
+      initials.className = 'av';
+      initials.textContent = (r.name || '?').trim().charAt(0).toUpperCase();
+      if (r.avatar) {
+        var img = document.createElement('img');
+        img.className = 'av';
+        img.alt = '';
+        img.loading = 'lazy';
+        img.referrerPolicy = 'no-referrer';
+        img.src = r.avatar;
+        img.onerror = function () { img.replaceWith(initials); };
+        head.appendChild(img);
+      } else {
+        head.appendChild(initials);
+      }
+      var who = document.createElement('div');
+      who.className = 'rwho';
+      var n = document.createElement('b'); n.textContent = r.name;
+      var m = document.createElement('span'); m.textContent = (r.handle ? r.handle + ' · ' : '') + (r.date || '');
+      who.appendChild(n); who.appendChild(m);
+      head.appendChild(who);
+      var src = document.createElement('span');
+      src.className = 'src';
+      src.textContent = r.source;
+      head.appendChild(src);
+      card.appendChild(head);
+
       if (r.stars) {
         var s = document.createElement('div');
         s.className = 'rstars';
@@ -16,14 +46,8 @@
       }
       var q = document.createElement('p');
       q.className = r.text ? 'rtext' : 'rtext muted';
-      q.textContent = r.text ? '“' + r.text + '”' : 'Rated ' + r.stars + ' out of 5 (no written review)';
+      q.textContent = r.text ? r.text : 'Rated ' + r.stars + ' out of 5, with no written review';
       card.appendChild(q);
-      var who = document.createElement('div');
-      who.className = 'rwho';
-      var n = document.createElement('b'); n.textContent = r.name;
-      var m = document.createElement('span'); m.textContent = r.source + (r.date ? ' · ' + r.date : '');
-      who.appendChild(n); who.appendChild(m);
-      card.appendChild(who);
       list.appendChild(card);
     });
     if (!reviews.length) list.hidden = true;
@@ -45,7 +69,7 @@
 
   // Fade sections in as they scroll into view.
   if ('IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    var els = document.querySelectorAll('.card, .row, .review, .pv-list li');
+    var els = document.querySelectorAll('.mini, .shot, .mock, .review');
     els.forEach(function (e) { e.classList.add('reveal'); });
     var io = new IntersectionObserver(function (entries) {
       entries.forEach(function (en) {
