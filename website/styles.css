@@ -314,3 +314,14 @@ kbd { font: 500 13px "JetBrains Mono", monospace; padding: 2px 7px; border: 1px 
 .browsers { display: inline-flex; align-items: center; gap: 10px; }
 .browsers img { width: 18px; height: 18px; }
 .browsers .plus { color: var(--muted); font-size: 14px; }
+
+/* live counts under the hero buttons */
+.stats { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 36px; margin: 28px 0 0; }
+.stats > div { display: flex; flex-direction: column; align-items: center; }
+.stats dt { display: flex; align-items: center; gap: 8px; font: 700 26px var(--display); color: var(--text); }
+.stats dt img { width: 16px; height: 16px; }
+.stats dd { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
+.stats img[src*="github"] { filter: none; }
+.stats .total { padding-right: 36px; border-right: 1px solid var(--line2); }
+.stats .total dt { font-size: 34px; color: var(--gold2); }
+@media (max-width: 520px) { .stats .total { border-right: 0; padding-right: 0; width: 100%; } }

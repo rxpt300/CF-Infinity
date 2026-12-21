@@ -115,6 +115,34 @@
     }
   }
 
+  // ---- Live install counts (from /api/stats, with direct fallbacks) ----
+  function showStat(k, n, plus) {
+    var box = document.getElementById('live-stats');
+    if (!box || typeof n !== 'number') return;
+    var el = box.querySelector('[data-k="' + k + '"]');
+    if (!el) return;
+    el.querySelector('.n').textContent = n.toLocaleString('en-US') + (plus ? '+' : '');
+    el.hidden = false;
+    box.hidden = false;
+  }
+  if (window.fetch) {
+    fetch('/api/stats')
+      .then(function (r) { return r.ok ? r.json() : Promise.reject(); })
+      .then(function (d) {
+        if (d.chrome) showStat('chrome', d.chrome.users, d.chrome.plus);
+        if (d.firefox) showStat('firefox', d.firefox.users);
+        if (d.github && typeof d.github.downloads === 'number') showStat('zip', d.github.downloads);
+        if (typeof d.total === 'number') showStat('total', d.total);
+      })
+      .catch(function () {
+        // No server function (for example a static preview): ask Firefox Add-ons directly.
+        fetch('https://addons.mozilla.org/api/v5/addons/addon/cf-infinity/')
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (d) { if (d) showStat('firefox', d.average_daily_users); })
+          .catch(function () {});
+      });
+  }
+
   // ---- Live GitHub numbers ----
   function fmt(n) { return n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 1).replace(/\.0$/, '') + 'k' : String(n); }
   if (window.fetch) {
