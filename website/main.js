@@ -56,7 +56,17 @@
     var who = document.createElement('div');
     who.className = 'rwho';
     var n = document.createElement('b'); n.textContent = r.name;
-    var m = document.createElement('span'); m.textContent = r.handle || r.source;
+    if (r.verified) {
+      var tick = document.createElement('span');
+      tick.className = 'tick';
+      tick.title = 'Verified on X';
+      tick.setAttribute('aria-label', 'Verified on X');
+      n.appendChild(tick);
+    }
+    var m = document.createElement('span');
+    var line = r.handle || r.source;
+    if (r.followers) line += ' · ' + r.followers + ' followers';
+    m.textContent = line;
     who.appendChild(n); who.appendChild(m);
     head.appendChild(who);
     if (LOGOS[r.source]) {
