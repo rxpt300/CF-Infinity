@@ -105,10 +105,11 @@ function snippets(html) {
 }
 
 // Where the user count sits inside ds:0. Set from what debug mode shows.
-const DS0_USERS_PATH = null;
+// data[0][14] is the user count (data[0][3] is the rating, data[0][4] the number of ratings).
+const DS0_USERS_PATH = [0, 14];
 
 function usersFromDs0(data) {
-  if (!DS0_USERS_PATH) return null;
+  if (!DS0_USERS_PATH || !Array.isArray(data) || !Array.isArray(data[0]) || data[0][0] !== 'hohcbbjpibjnndmmmibbgaooghbdceih') return null;
   let v = data;
   for (const i of DS0_USERS_PATH) { if (v == null) return null; v = v[i]; }
   return typeof v === 'number' && Number.isFinite(v) ? { users: v, plus: false } : null;
