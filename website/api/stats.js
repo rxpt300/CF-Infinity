@@ -53,6 +53,41 @@ function parseUsers(html) {
   return null;
 }
 
+// The store page carries its data in AF_initDataCallback({key: 'ds:0', ... data:[...]}).
+// Pull that array out by matching brackets, then JSON.parse it.
+function extractDs0(html) {
+  const k = html.indexOf("key: 'ds:0'");
+  if (k < 0) return null;
+  const d = html.indexOf('data:', k);
+  if (d < 0) return null;
+  const start = html.indexOf('[', d);
+  let depth = 0, inStr = false, esc = false;
+  for (let i = start; i < html.length; i++) {
+    const c = html[i];
+    if (inStr) {
+      if (esc) esc = false;
+      else if (c === '\\') esc = true;
+      else if (c === '"') inStr = false;
+      continue;
+    }
+    if (c === '"') inStr = true;
+    else if (c === '[') depth++;
+    else if (c === ']' && --depth === 0) {
+      const raw = html.slice(start, i + 1);
+      try { return { raw, data: JSON.parse(raw) }; } catch (e) { return { raw, data: null }; }
+    }
+  }
+  return null;
+}
+
+// Numbers in the first record, with their paths, so debug mode shows where the count sits.
+function numericPaths(node, path, out, depth) {
+  if (out.length > 80 || depth > 3) return out;
+  if (typeof node === 'number') out.push([path.join('.'), node]);
+  else if (Array.isArray(node)) node.forEach((v, i) => numericPaths(v, path.concat(i), out, depth + 1));
+  return out;
+}
+
 function snippets(html) {
   const out = [];
   const grab = (re, max) => {
@@ -69,13 +104,25 @@ function snippets(html) {
   return out;
 }
 
+// Where the user count sits inside ds:0. Set from what debug mode shows.
+const DS0_USERS_PATH = null;
+
+function usersFromDs0(data) {
+  if (!DS0_USERS_PATH) return null;
+  let v = data;
+  for (const i of DS0_USERS_PATH) { if (v == null) return null; v = v[i]; }
+  return typeof v === 'number' && Number.isFinite(v) ? { users: v, plus: false } : null;
+}
+
 async function chromeUsers(debug) {
   for (const url of CWS_URLS) {
     try {
       const r = await withTimeout(url, { headers: CWS_HEADERS, redirect: 'follow' });
       const html = r.ok ? await r.text() : '';
-      const got = r.ok ? parseUsers(html) : null;
-      if (debug) debug.push({ url, status: r.status, final: r.url, length: html.length, consent: /consent\.google/i.test(r.url + html.slice(0, 2000)), found: !!got, snippets: snippets(html) });
+      let got = r.ok ? parseUsers(html) : null;
+      const ds0 = r.ok ? extractDs0(html) : null;
+      if (!got && ds0 && ds0.data) got = usersFromDs0(ds0.data);
+      if (debug) debug.push({ url, status: r.status, final: r.url, length: html.length, consent: /consent\.google/i.test(r.url + html.slice(0, 2000)), found: !!got, ds0Head: ds0 ? ds0.raw.slice(0, 1500) : null, ds0Numbers: ds0 && ds0.data ? numericPaths(ds0.data[0], ['0'], [], 0) : null });
       if (got) return got;
     } catch (e) {
       if (debug) debug.push({ url, error: String(e && e.message || e) });
