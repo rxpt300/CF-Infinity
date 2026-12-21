@@ -23,20 +23,49 @@ async function withTimeout(url, opts = {}, ms = 8000) {
   }
 }
 
-async function chromeUsers() {
-  try {
-    const r = await withTimeout(CWS_URL, {
-      headers: { 'User-Agent': 'Mozilla/5.0 (compatible; cf-infinity-site)', 'Accept-Language': 'en-US,en;q=0.9' }
-    });
-    if (!r.ok) return null;
-    const html = await r.text();
-    const m = html.match(/>\s*([\d,]+)(\+?)\s+users?\s*</i) || html.match(/([\d,]+)(\+?)\s+users?\b/i);
-    if (!m) return null;
-    const n = parseInt(m[1].replace(/,/g, ''), 10);
-    return Number.isFinite(n) ? { users: n, plus: m[2] === '+' } : null;
-  } catch (e) {
-    return null;
+// Google may answer a server with a cookie-consent page, so send the consent
+// cookies a browser would have, and try the old store address as well.
+const CWS_URLS = [
+  CWS_URL,
+  'https://chromewebstore.google.com/detail/cf-infinity-%E2%80%94-codeforces/hohcbbjpibjnndmmmibbgaooghbdceih?hl=en&gl=US',
+  'https://chrome.google.com/webstore/detail/hohcbbjpibjnndmmmibbgaooghbdceih?hl=en'
+];
+const CWS_HEADERS = {
+  'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36',
+  'Accept': 'text/html,application/xhtml+xml',
+  'Accept-Language': 'en-US,en;q=0.9',
+  'Cookie': 'CONSENT=YES+cb; SOCS=CAESEwgDEgk0ODE3Nzk3MjQaAmVuIAEaBgiA_LyaBg'
+};
+
+function parseUsers(html) {
+  const pats = [
+    />\s*([\d,]+)(\+?)\s+users?\s*</i,
+    /([\d,]+)(\+?)\s+users?\b/i,
+    /"([\d,]+)\+? users"/i
+  ];
+  for (const p of pats) {
+    const m = html.match(p);
+    if (m) {
+      const n = parseInt(m[1].replace(/,/g, ''), 10);
+      if (Number.isFinite(n)) return { users: n, plus: m[2] === '+' };
+    }
   }
+  return null;
+}
+
+async function chromeUsers(debug) {
+  for (const url of CWS_URLS) {
+    try {
+      const r = await withTimeout(url, { headers: CWS_HEADERS, redirect: 'follow' });
+      const html = r.ok ? await r.text() : '';
+      const got = r.ok ? parseUsers(html) : null;
+      if (debug) debug.push({ url, status: r.status, final: r.url, length: html.length, consent: /consent\.google/i.test(r.url + html.slice(0, 2000)), found: !!got });
+      if (got) return got;
+    } catch (e) {
+      if (debug) debug.push({ url, error: String(e && e.message || e) });
+    }
+  }
+  return null;
 }
 
 async function firefoxUsers() {
@@ -79,12 +108,18 @@ async function githubDownloads() {
 }
 
 module.exports = async (req, res) => {
-  const [chrome, firefox, github, downloads] = await Promise.all([chromeUsers(), firefoxUsers(), githubStars(), githubDownloads()]);
+  const debug = req && req.query && req.query.debug ? [] : null;
+  let [chrome, firefox, github, downloads] = await Promise.all([chromeUsers(debug), firefoxUsers(), githubStars(), githubDownloads()]);
+  // If the store page can't be read from Vercel, CHROME_USERS (a Vercel
+  // environment variable) can hold the number from the developer dashboard.
+  if (!chrome && process.env.CHROME_USERS && /^\d+$/.test(process.env.CHROME_USERS)) {
+    chrome = { users: parseInt(process.env.CHROME_USERS, 10), plus: false, manual: true };
+  }
   if (github) github.downloads = downloads;
   const parts = [chrome && chrome.users, firefox && firefox.users, downloads].filter(n => typeof n === 'number');
   const total = parts.length ? parts.reduce((a, b) => a + b, 0) : null;
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
-  res.setHeader('Cache-Control', 'public, s-maxage=21600, stale-while-revalidate=86400');
+  res.setHeader('Cache-Control', debug ? 'no-store' : (chrome ? 'public, s-maxage=21600, stale-while-revalidate=86400' : 'public, s-maxage=600'));
   res.setHeader('Access-Control-Allow-Origin', '*');
-  res.status(200).send(JSON.stringify({ total, chrome, firefox, github, updated: new Date().toISOString() }));
+  res.status(200).send(JSON.stringify(Object.assign({ total, chrome, firefox, github, updated: new Date().toISOString() }, debug ? { debug } : {})));
 };
