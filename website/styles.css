@@ -322,6 +322,6 @@ kbd { font: 500 13px "JetBrains Mono", monospace; padding: 2px 7px; border: 1px 
 .stats dt img { width: 16px; height: 16px; }
 .stats dd { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
 .stats img[src*="github"] { filter: none; }
-.stats .total { padding-right: 36px; border-right: 1px solid var(--line2); }
+.stats .total { padding: 0; border: 0; }
 .stats .total dt { font-size: 34px; color: var(--gold2); }
 @media (max-width: 520px) { .stats .total { border-right: 0; padding-right: 0; width: 100%; } }

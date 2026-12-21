@@ -129,18 +129,10 @@
     fetch('/api/stats')
       .then(function (r) { return r.ok ? r.json() : Promise.reject(); })
       .then(function (d) {
-        if (d.chrome) showStat('chrome', d.chrome.users, d.chrome.plus);
-        if (d.firefox) showStat('firefox', d.firefox.users);
-        if (d.github && typeof d.github.downloads === 'number') showStat('zip', d.github.downloads);
-        if (typeof d.total === 'number') showStat('total', d.total);
+        // Only show the total once Chrome is counted, since most installs are there.
+        if (d.chrome && typeof d.total === 'number') showStat('total', d.total, true);
       })
-      .catch(function () {
-        // No server function (for example a static preview): ask Firefox Add-ons directly.
-        fetch('https://addons.mozilla.org/api/v5/addons/addon/cf-infinity/')
-          .then(function (r) { return r.ok ? r.json() : null; })
-          .then(function (d) { if (d) showStat('firefox', d.average_daily_users); })
-          .catch(function () {});
-      });
+      .catch(function () {});
   }
 
   // ---- Live GitHub numbers ----
