@@ -53,13 +53,29 @@ function parseUsers(html) {
   return null;
 }
 
+function snippets(html) {
+  const out = [];
+  const grab = (re, max) => {
+    let m, n = 0;
+    re.lastIndex = 0;
+    while ((m = re.exec(html)) && n < max) {
+      out.push(html.slice(Math.max(0, m.index - 90), m.index + 90).replace(/\s+/g, ' '));
+      n++;
+    }
+  };
+  grab(/users?/gi, 8);
+  grab(/CF Infinity/g, 3);
+  grab(/hohcbbjpibjnndmmmibbgaooghbdceih",/g, 3);
+  return out;
+}
+
 async function chromeUsers(debug) {
   for (const url of CWS_URLS) {
     try {
       const r = await withTimeout(url, { headers: CWS_HEADERS, redirect: 'follow' });
       const html = r.ok ? await r.text() : '';
       const got = r.ok ? parseUsers(html) : null;
-      if (debug) debug.push({ url, status: r.status, final: r.url, length: html.length, consent: /consent\.google/i.test(r.url + html.slice(0, 2000)), found: !!got });
+      if (debug) debug.push({ url, status: r.status, final: r.url, length: html.length, consent: /consent\.google/i.test(r.url + html.slice(0, 2000)), found: !!got, snippets: snippets(html) });
       if (got) return got;
     } catch (e) {
       if (debug) debug.push({ url, error: String(e && e.message || e) });
