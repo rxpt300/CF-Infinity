@@ -40,6 +40,26 @@ jobs:
           name: cf-infinity-chrome
           path: dist/cf-infinity-v0.zip
 
+  userscript:
+    name: Userscript build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Build the userscript
+        run: python scripts/build-userscript.py dist
+      - name: Check that it parses
+        run: node --check dist/cf-infinity.user.js
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cf-infinity-userscript
+          path: dist/cf-infinity.user.js
+
   firefox:
     name: Firefox build
     runs-on: ubuntu-latest

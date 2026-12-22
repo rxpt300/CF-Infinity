@@ -160,6 +160,10 @@ CF Infinity hasn't launched yet, so it's numbered 0.x; 1.0.0 will be the launch.
 
 CF Infinity runs on Firefox 128 or newer, using `cf-infinity-v0-firefox.zip` from the same release page (the code is the same; only the manifest differs). For a quick try, open `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on** and pick `manifest.json` (it lasts until Firefox closes). To keep it, upload the zip to the Mozilla Add-on Developer Hub as an unlisted add-on: Mozilla's automatic check signs it, and the signed `.xpi` installs in normal Firefox.
 
+### Android and other browsers without extensions (userscript)
+
+Where the extension can't be installed, such as most Android browsers, CF Infinity also comes as one userscript, `cf-infinity.user.js`, for a userscript manager like Violentmonkey or Tampermonkey. Build it with `python scripts/build-userscript.py dist` (CI keeps a copy with each run), then open the file in the manager to install it. It runs the same scripts on the same pages; the switches are under **CF Infinity settings** in the manager's menu. It leaves out the toolbar popup, the Settings page, contest reminders, the code editor, Send to editor and cph submit (`--with-editor` keeps the code editor, at about 1 MB instead of about 310 KB).
+
 > Loading the repository folder itself in Chrome shows a warning, *'background.scripts' requires manifest version of 2 or lower*. That line is there for Firefox, and the release zip for Chrome leaves it out. `python scripts/build-zips.py` builds both zips.
 
 Every pull request and every push to `main` runs the same checks on GitHub (`.github/workflows/ci.yml`), and the run keeps both zips to download. To run them yourself: `python scripts/build-zips.py dist && python scripts/check-extension.py dist`, then unzip `dist/cf-infinity-v0-firefox.zip` into a folder and run `npx web-ext lint --source-dir <that folder>`. The unit tests in `tests/` need only Node 20 or later: `node --test tests/*.test.js`.
@@ -207,6 +211,8 @@ By default, clicking the CF Infinity toolbar icon opens the full Settings page. 
 - `styles.css`: layout of everything above (colours come from the Codeforces page)
 - `icons/`: the logo and its smaller sizes, and the Sharingan eye
 - `docs/`: the screenshots on this page
+- `userscript/shim.js` and `scripts/build-userscript.py`: the userscript build for browsers without extensions
+- `tests/`: unit tests (`node --test tests/*.test.js`)
 - `CONTRIBUTING.md`: how to report bugs, set up locally, and submit pull requests
 
 ## Contributing
