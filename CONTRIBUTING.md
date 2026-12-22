@@ -35,9 +35,14 @@ CF Infinity has **no build step** and **no npm dependencies** — it runs plain 
 - **Cross-browser support:** Keep changes working on Chrome, Edge, and Firefox 128+. Preserve `background.service_worker` (Chromium) alongside `background.scripts` and `browser_specific_settings.gecko` (Firefox) in `manifest.json`.
 - **Third-party code:** If you adapt any external code, document it and its license in `THIRD_PARTY_NOTICES.md`.
 
+## Tests
+
+Unit tests live in `tests/` and use Node's built-in test runner, so there is still nothing to install. Run them with `node --test tests/*.test.js` (Node 20 or later); CI runs them on every pull request. Logic that can be tested without a page (sums, timers, parsing) is easiest to test when it sits in its own small file in `src/` that ends with `if (typeof module !== "undefined") module.exports = ...`, as `src/predict-cf.js` does.
+
 ## Pull request checklist
 
 - Keep each PR focused on a single fix or feature.
+- Add or update a test in `tests/` when you change logic that can run without a page.
 - Do not bump `version` in `manifest.json` — maintainers handle version bumps at release time.
 - Test manually on the relevant Codeforces pages:
   - With the feature switched **on** and **off** in Settings.
