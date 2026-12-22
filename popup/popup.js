@@ -127,15 +127,14 @@
     return `${h ? `${h}:` : ""}${String(mm).padStart(h ? 2 : 1, "0")}:${String(ss).padStart(2, "0")}`;
   }
 
-  function timerValues(t) {
-    const now = Date.now();
-    const base = t || { elapsed: 0, startedAt: null, phase: "logic", logicElapsed: 0, codeElapsed: 0 };
-    const delta = base.startedAt ? Math.max(0, now - base.startedAt) : 0;
-    const total = (Number(base.elapsed) || 0) + delta;
-    const phase = base.phase === "code" ? "code" : "logic";
-    const logic = (base.logicElapsed != null ? Number(base.logicElapsed) || 0 : Number(base.elapsed) || 0) + (phase === "logic" ? delta : 0);
-    const code = (Number(base.codeElapsed) || 0) + (phase === "code" ? delta : 0);
-    return { total, logic, code, phase, running: !!base.startedAt };
+  // The sums live in src/timer-core.js, shared with the problem page.
+  const timerValues = (t) => globalThis.Zenith.timerCore.values(t);
+  // The line under the clock: the logic and code split only with "Split logic and code time" on.
+  function timerSubText(t, solved) {
+    const tv = timerValues(t);
+    const statusWord = solved ? "solved" : tv.running ? "running" : tv.total > 0 ? "paused" : "ready";
+    if (!settings.timerLogicSplit) return statusWord[0].toUpperCase() + statusWord.slice(1);
+    return `${globalThis.Zenith.timerCore.splitText(t, { solved, fmt: fmtTimer }) || "Logic 0:00"} · ${statusWord}`;
   }
 
   async function saveSetting(key, val) {
@@ -384,8 +383,7 @@
       const tSub = document.createElement("div");
       tSub.id = "popup-timer-sub";
       tSub.className = "timer-sub";
-      const statusWord = problemInfo?.state === "solved" ? "solved" : tv.running ? "running" : tv.total > 0 ? "paused" : "ready";
-      tSub.textContent = `Logic ${fmtTimer(tv.logic)} · code ${fmtTimer(tv.code)} · ${statusWord}`;
+      tSub.textContent = timerSubText(timerData, problemInfo?.state === "solved");
       tLeft.append(clock, tSub);
 
       const pauseBtn = document.createElement("button");
@@ -444,7 +442,8 @@
         }, 1600);
       });
 
-      actions.append(logicBtn, editorBtn, cphBtn);
+      if (settings.timerLogicSplit && problemInfo?.state !== "solved") actions.append(logicBtn);
+      actions.append(editorBtn, cphBtn);
       tCard.append(tRow, actions);
       root.append(tCard);
 
@@ -863,8 +862,7 @@
       const t = problemInfo?.timer || timersMap[pageCtx.problemKey];
       const tv = timerValues(t);
       clock.textContent = fmtTimer(tv.total);
-      const statusWord = problemInfo?.state === "solved" ? "solved" : tv.running ? "running" : tv.total > 0 ? "paused" : "ready";
-      sub.textContent = `Logic ${fmtTimer(tv.logic)} · code ${fmtTimer(tv.code)} · ${statusWord}`;
+      sub.textContent = timerSubText(t, problemInfo?.state === "solved");
     }, 1000);
   }
 

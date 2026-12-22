@@ -153,7 +153,9 @@ td.zenith-rankup-hl { background-color: #d1eef2 !important; }
 .zenith-timer-toggle:hover { border-color: #3b5998; }
 .zenith-timer-part[hidden] { display: none; }
 .zenith-clock { font-size: 26px; font-weight: bold; font-variant-numeric: tabular-nums; margin: 2px 0 6px; }
-.zenith-clock-controls { display: flex; gap: 6px; justify-content: center; }
+.zenith-clock-controls { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.zenith-timer-split { text-align: center; margin: 2px 0 6px; }
+.zenith-problem-box .zenith-pill:disabled { opacity: 0.45; cursor: default; }
 .zenith-problem-box .zenith-pill { font: inherit; font-size: 12px; padding: 2px 10px; border: 1px solid #ccc; border-radius: 12px; background: transparent; color: inherit; cursor: pointer; }
 .zenith-problem-box .zenith-pill:hover { border-color: currentColor; }
 .zenith-reveals { padding: 0.4em 0.8em 0.5em; }

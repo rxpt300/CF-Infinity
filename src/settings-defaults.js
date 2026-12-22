@@ -18,6 +18,7 @@
     friendsSubmissions: true, // friends who solved the problem, on problem pages
     showTimer: false, // problem timer in the Your progress box (hidden until you ask for it)
     timerAutoStart: true, // start the problem timer by itself on problems you haven't solved
+    timerLogicSplit: false, // "Got the logic" button: time for the idea and for the code, apart (issue #8)
     darkMode: false, // dark theme for Codeforces
     problemFilter: true, // division and problem-letter filters on the problemset
     sendToEditor: true, // "Send to editor" buttons on problem pages

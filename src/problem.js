@@ -5,14 +5,15 @@
 (() => {
   const Z = globalThis.Zenith;
   const m = location.pathname.match(/^\/(?:contest|gym)\/(\d+)\/problem\/(\w+)/) || location.pathname.match(/^\/problemset\/problem\/(\d+)\/(\w+)/);
-  if (!Z || !Z.cfApi || !m) return;
+  if (!Z || !Z.cfApi || !Z.timerCore || !m) return;
   const problemKey = `${m[1]}-${m[2].toUpperCase()}`;
   const el = Z.el;
   const TIMERS_KEY = "zenith-timers";
   const SOLVED_TTL = 10 * 60_000;
 
   let settings = Z.SETTINGS_DEFAULTS;
-  let timer = { elapsed: 0, startedAt: null, autoPaused: false, phase: "logic", logicElapsed: 0, codeElapsed: 0 };
+  const TC = Z.timerCore; // the timer's sums, src/timer-core.js
+  let timer = TC.fresh();
   let showTimerPart = () => {};
   let autoStart = () => {};
   let tick = null;
@@ -118,19 +119,7 @@
 
   // ---- timer ----
   const now = () => Date.now();
-  const normalizeTimer = (raw) => {
-    const base = { elapsed: 0, startedAt: null, autoPaused: false, phase: "logic", logicElapsed: 0, codeElapsed: 0 };
-    if (!raw || typeof raw !== "object") return base;
-    const elapsedVal = Number(raw.elapsed) || 0;
-    return {
-      ...base,
-      ...raw,
-      elapsed: elapsedVal,
-      phase: raw.phase === "code" ? "code" : "logic",
-      logicElapsed: raw.logicElapsed != null ? Number(raw.logicElapsed) || 0 : elapsedVal,
-      codeElapsed: raw.codeElapsed != null ? Number(raw.codeElapsed) || 0 : 0
-    };
-  };
+  const normalizeTimer = TC.normalize;
   const elapsed = () => timer.elapsed + (timer.startedAt ? Math.max(0, now() - timer.startedAt) : 0);
   const problemTitle = () => {
     const raw = document.querySelector(".problem-statement .header .title")?.textContent?.trim() || "";
@@ -142,22 +131,7 @@
     const h = Math.floor(s / 3600), mm = Math.floor((s % 3600) / 60), ss = s % 60;
     return `${h ? `${h}:` : ""}${String(mm).padStart(h ? 2 : 1, "0")}:${String(ss).padStart(2, "0")}`;
   };
-  function pauseRunningTimer(at = now()) {
-    if (!timer.startedAt) return;
-    const delta = Math.max(0, at - timer.startedAt);
-    timer.elapsed += delta;
-    if (timer.phase === "code") timer.codeElapsed = (timer.codeElapsed || 0) + delta;
-    else timer.logicElapsed = (timer.logicElapsed || 0) + delta;
-    timer.startedAt = null;
-  }
-  function switchTimerPhase(nextPhase) {
-    const t = now();
-    if (timer.startedAt) {
-      pauseRunningTimer(t);
-      timer.startedAt = t;
-    }
-    timer.phase = nextPhase === "code" ? "code" : "logic";
-  }
+  const pauseRunningTimer = (at = now()) => TC.pause(timer, at);
   async function saveTimer() {
     timerDirty = true;
     const all = (await Z.loadStore(TIMERS_KEY)) || {};
@@ -225,9 +199,7 @@
       }
       if (msg.type === "zenith-popup-timer-logic") {
         timerReady.then(() => {
-          const nextPhase = timer.phase === "code" ? "logic" : "code";
-          switchTimerPhase(nextPhase);
-          if (!timer.startedAt && !elapsed()) timer.startedAt = now();
+          TC.toggleLogic(timer, now());
           saveTimer();
           renderTimer();
           reply({ timer: normalizeTimer(timer) });
@@ -284,17 +256,22 @@
     const clock = el("div", "zenith-clock", "0:00");
     const pause = el("button", "zenith-pill", "Pause");
     const reset = el("button", "zenith-pill", "Reset");
-    pause.type = reset.type = "button";
+    // Issue #8, with "Split logic and code time" on: one button moves the clock from thinking to coding.
+    const logicBtn = el("button", "zenith-pill zenith-logic-btn", "Got the logic");
+    pause.type = reset.type = logicBtn.type = "button";
     const controls = el("div", "zenith-clock-controls");
-    controls.append(pause, reset, mode);
+    controls.append(pause, reset, logicBtn, mode);
+    const split = el("div", "zenith-grey small zenith-timer-split");
     const inner = el("div", "zenith-problem-inner");
     const timerPart = el("div", "zenith-timer-part");
-    timerPart.append(el("div", "zenith-grey small", "Time on this problem"), clock, controls);
+    timerPart.append(el("div", "zenith-grey small", "Time on this problem"), clock, split, controls);
     inner.append(statusLine, timerPart, eye);
     box.append(caption, inner);
     showTimerPart = () => {
       timerPart.hidden = !settings.showTimer;
       mode.hidden = !settings.showTimer;
+      logicBtn.hidden = split.hidden = !settings.timerLogicSplit;
+      renderTimer();
       eye.textContent = settings.showTimer ? "Hide timer" : "⏱ Show timer";
       eye.title = settings.showTimer ? "Hide the timer" : "Time how long you spend on this problem";
       eye.setAttribute("aria-label", eye.title);
@@ -309,6 +286,13 @@
     const render = () => {
       clock.textContent = fmt(elapsed());
       pause.textContent = timer.startedAt ? "Pause" : elapsed() ? "Resume" : "Start";
+      if (settings.timerLogicSplit) {
+        const solvedNow = currentProblemState === "solved";
+        logicBtn.textContent = timer.phase === "code" ? "Back to logic" : "Got the logic";
+        logicBtn.title = timer.phase === "code" ? "Count the time from now as thinking again" : "You have the idea: count the time from now as coding";
+        logicBtn.disabled = solvedNow;
+        split.textContent = TC.splitText(timer, { solved: solvedNow, fmt });
+      }
     };
     renderTimer = render;
     pause.addEventListener("click", () => {
@@ -319,6 +303,7 @@
       render();
     });
     reset.addEventListener("click", () => { timer = normalizeTimer(null); saveTimer(); render(); });
+    logicBtn.addEventListener("click", () => { TC.toggleLogic(timer, now()); saveTimer(); render(); });
     tick = setInterval(render, 1000);
     // The clock keeps running through reloads and other tabs; it stops at Pause or an accepted submission.
 

@@ -149,6 +149,7 @@
         "src/settings-defaults.js",
         "src/panel.js",
         "src/cf-api.js",
+        "src/timer-core.js",
         "src/problem.js",
         "src/problem-rating.js",
         "src/friends-data.js",
