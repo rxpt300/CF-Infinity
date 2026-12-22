@@ -84,3 +84,45 @@ test("timers saved by older versions still read correctly", () => {
   assert.equal(T.normalize({ elapsed: 9 * MIN, phase: "code", logicElapsed: 4 * MIN, codeElapsed: 5 * MIN }).logicMarked, true);
   assert.deepEqual(T.normalize(null), T.fresh());
 });
+
+// Issue #12: countdown by difficulty, with one beep at zero.
+test("countdown length grows with the rating, and no rating means no countdown", () => {
+  assert.deepEqual([800, 1000, 1200, 1500, 1600, 1900, 2200, 2400, 3500].map(T.countdownMinutes), [15, 20, 25, 40, 40, 60, 75, 90, 90]);
+  assert.equal(T.countdownMinutes(null), null);
+  assert.equal(T.countdownMinutes(undefined), null);
+  assert.equal(T.countdownMinutes(0), null);
+});
+
+test("the countdown shows time left, then time over", () => {
+  const t = T.fresh();
+  t.startedAt = at(0);
+  assert.equal(T.countdown(t, 30, { now: at(10) }).left, 20 * MIN);
+  const over = T.countdown(t, 30, { now: at(31) });
+  assert.deepEqual([over.over, over.left], [true, -1 * MIN]);
+});
+
+test("it beeps once when the running clock passes zero", () => {
+  const t = T.fresh();
+  t.startedAt = at(0);
+  assert.equal(T.countdown(t, 15, { now: at(14) }).beep, false);
+  const zero = T.countdown(t, 15, { now: at(15) + 1000 });
+  assert.deepEqual([zero.done, zero.beep], [true, true]);
+  t.beeped = true; // what the problem page does after beeping
+  const later = T.countdown(t, 15, { now: at(16) });
+  assert.deepEqual([later.done, later.beep], [false, false]);
+});
+
+test("no beep after a solve, on a paused clock, or long after zero", () => {
+  const t = T.fresh();
+  t.startedAt = at(0);
+  assert.equal(T.countdown(t, 15, { now: at(15) + 1000, solved: true }).beep, false);
+  const paused = T.pause(T.normalize({ ...t }), at(20));
+  const p = T.countdown(paused, 15, { now: at(25) });
+  assert.deepEqual([p.done, p.beep], [true, false]); // marked as passed, quietly
+  assert.equal(T.countdown(t, 15, { now: at(40) }).beep, false); // switched on long after zero
+  assert.equal(T.countdown(t, 15, { now: at(16) }).beep, true); // a background tab ticking late still beeps
+});
+
+test("Reset clears the beep", () => {
+  assert.equal(T.fresh().beeped, undefined);
+});

@@ -85,6 +85,29 @@
     return "Logic so far. Press Got the logic when you have the idea.";
   }
 
-  Z.timerCore = { fresh, normalize, values, pause, setPhase, toggleLogic, splitText };
+  // Countdown by difficulty (issue #12): how long a problem of this rating gets, in minutes. A guide for
+  // practice, not a rule; the steps are in one table so they are easy to change. No rating, no countdown.
+  const COUNTDOWN_STEPS = [[800, 15], [1000, 20], [1200, 25], [1400, 30], [1600, 40], [1800, 50], [2000, 60], [2200, 75]];
+  const COUNTDOWN_MAX = 90;
+  function countdownMinutes(rating) {
+    const r = Number(rating);
+    if (!r || r < 0) return null;
+    for (const [upTo, minutes] of COUNTDOWN_STEPS) if (r <= upTo) return minutes;
+    return COUNTDOWN_MAX;
+  }
+
+  // What the countdown shows at a moment: time left (negative once it's over), and whether to beep now.
+  // It beeps once per problem, when the running clock passes zero. done: zero has been passed, so the
+  // caller sets timer.beeped and saves it (a reload doesn't beep again; Reset clears it). Zero passed
+  // long ago, e.g. the countdown was switched on for an old timer, or the clock was paused, gives no beep.
+  const BEEP_LATE = 2 * 60_000; // a tab in the background may only tick once a minute
+  function countdown(timer, minutes, { now = Date.now(), solved = false } = {}) {
+    const v = values(timer, now);
+    const left = minutes * 60_000 - v.total;
+    const done = left <= 0 && !timer.beeped;
+    return { left, over: left < 0, done, beep: done && v.running && !solved && left > -BEEP_LATE };
+  }
+
+  Z.timerCore = { fresh, normalize, values, pause, setPhase, toggleLogic, splitText, countdownMinutes, countdown, COUNTDOWN_STEPS, COUNTDOWN_MAX };
   if (typeof module !== "undefined") module.exports = Z.timerCore;
 })();

@@ -19,6 +19,7 @@
     showTimer: false, // problem timer in the Your progress box (hidden until you ask for it)
     timerAutoStart: true, // start the problem timer by itself on problems you haven't solved
     timerLogicSplit: false, // "Got the logic" button: time for the idea and for the code, apart (issue #8)
+    timerCountdown: false, // the timer counts down from a time set by the problem's rating and beeps at zero (issue #12)
     darkMode: false, // dark theme for Codeforces
     problemFilter: true, // division and problem-letter filters on the problemset
     sendToEditor: true, // "Send to editor" buttons on problem pages

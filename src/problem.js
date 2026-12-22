@@ -90,6 +90,15 @@
     const caption = host.querySelector(".caption");
     if (caption) caption.after(wrap); else host.prepend(wrap);
   }
+  // The problem's difficulty: Codeforces' own *rating tag (in the page even while it's hidden), else the API's.
+  let knownRating = null;
+  function problemRating() {
+    if (knownRating) return knownRating; // asked every second by the countdown; a rating doesn't change
+    const cfDifficulty = [...document.querySelectorAll("#sidebar .tag-box")].find((t) => /^\*\d+$/.test(t.textContent.trim()));
+    knownRating = cfDifficulty ? Number(cfDifficulty.textContent.trim().slice(1)) : apiRating || null;
+    return knownRating;
+  }
+
   async function loadApiRating() {
     if (!settings.problemRating || !Z.problemRatings) { apiRating = undefined; return; }
     try {
@@ -264,7 +273,8 @@
     const split = el("div", "zenith-grey small zenith-timer-split");
     const inner = el("div", "zenith-problem-inner");
     const timerPart = el("div", "zenith-timer-part");
-    timerPart.append(el("div", "zenith-grey small", "Time on this problem"), clock, split, controls);
+    const label = el("div", "zenith-grey small", "Time on this problem");
+    timerPart.append(label, clock, split, controls);
     inner.append(statusLine, timerPart, eye);
     box.append(caption, inner);
     showTimerPart = () => {
@@ -283,8 +293,35 @@
     if (first) first.after(box); else sidebar.prepend(box);
 
     await timerReady;
+    // Countdown by difficulty (issue #12): the same clock, shown as time left. Off, or no rating: a stopwatch.
+    const beep = () => {
+      try {
+        const ac = new (window.AudioContext || window.webkitAudioContext)();
+        for (const at of [0, 0.35, 0.7]) {
+          const osc = ac.createOscillator(), gain = ac.createGain();
+          osc.frequency.value = 880;
+          gain.gain.setValueAtTime(0.15, ac.currentTime + at);
+          gain.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + at + 0.25);
+          osc.connect(gain).connect(ac.destination);
+          osc.start(ac.currentTime + at);
+          osc.stop(ac.currentTime + at + 0.3);
+        }
+        setTimeout(() => ac.close(), 1500);
+      } catch { /* no sound available; the red clock still shows it */ }
+    };
     const render = () => {
-      clock.textContent = fmt(elapsed());
+      const minutes = settings.timerCountdown ? TC.countdownMinutes(problemRating()) : null;
+      if (minutes) {
+        const cd = TC.countdown(timer, minutes, { solved: currentProblemState === "solved" });
+        clock.textContent = cd.over ? `+${fmt(-cd.left)} over` : `${fmt(cd.left)} left`;
+        clock.classList.toggle("zenith-over", cd.over);
+        label.textContent = `Countdown: ${minutes} min`;
+        if (cd.done) { timer.beeped = true; saveTimer(); if (cd.beep) beep(); }
+      } else {
+        clock.textContent = fmt(elapsed());
+        clock.classList.remove("zenith-over");
+        label.textContent = settings.timerCountdown && settings.showTimer ? "Time on this problem (no rating yet, so no countdown)" : "Time on this problem";
+      }
       pause.textContent = timer.startedAt ? "Pause" : elapsed() ? "Resume" : "Start";
       if (settings.timerLogicSplit) {
         const solvedNow = currentProblemState === "solved";
