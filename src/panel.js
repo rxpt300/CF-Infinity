@@ -500,7 +500,6 @@
     const ordered = [...series.filter((s) => !s.main), ...series.filter((s) => s.main)]; // main line on top
     for (const s of ordered) {
       const pts = s.points;
-      const visible = pts.filter((p) => p.elapsed >= view.t0 && p.elapsed <= view.t1).length;
       ctx.strokeStyle = s.color;
       ctx.lineWidth = s.main ? 2.2 : 1.6;
       ctx.beginPath();
@@ -508,7 +507,8 @@
       ctx.stroke();
       pts.forEach((p, i) => {
         const last = i === pts.length - 1;
-        if (!last && visible > 60) return; // too dense for dots; zoom in to see them
+        // A dot only where the contestant's own result changed (src/live-graph.js), and at the end.
+        if (!last && !p.hit) return;
         ctx.beginPath();
         ctx.arc(x(p.elapsed), y(p.rating), last ? (s.main ? 4.5 : 3.5) : s.main ? 2.5 : 2, 0, Math.PI * 2);
         ctx.fillStyle = "#fff";

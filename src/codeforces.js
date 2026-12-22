@@ -1,10 +1,10 @@
 // Zenith on Codeforces contest pages: Carrot-accurate live rating prediction for you and your rivals,
-// plotted each minute.
+// updated each minute. The points and their dots come from src/live-graph.js.
 (() => {
   const Z = globalThis.Zenith;
   // Only the contest's main page (/contest/<id>), not problems, standings or submit pages.
   const match = location.pathname.match(/^\/contest\/(\d+)\/?$/);
-  if (!match || !Z) return;
+  if (!match || !Z || !Z.liveGraph) return;
   const contestId = match[1];
   const POLL_MS = 60_000;
   const OVERRIDE_KEY = "zenith-cf-handle";
@@ -157,11 +157,13 @@
       const contestants = Z.cfContestants(contest, result.rows, (h) => (ratings.has(lc(h)) ? ratings.get(lc(h)) : null));
       const elapsed = Math.max(0, Math.min(contest.durationSeconds, Math.floor(now / 1000 - contest.startTimeSeconds)));
       const predictions = contestants.length ? Z.predictCodeforces(contestants, handle || null) : new Map();
+      // Each contestant's own result (points and penalty), so the graph puts a dot only where it changed.
+      const scores = new Map(contestants.map((c) => [lc(c.handle), Z.liveGraph.scoreKey(c)]));
 
       // Your line.
       const mine = handle ? predictions.get(lc(handle)) : null;
       if (mine) {
-        history = addPoint(history, elapsed, mine);
+        history = Z.liveGraph.addPoint(history, elapsed, mine, scores.get(lc(handle)));
         Z.save(historyKey(), history);
         const newRating = mine.effectiveRating + mine.delta;
         const perf = mine.performance === Infinity ? "∞" : mine.performance;
@@ -172,7 +174,7 @@
       rivalNotes = {};
       for (const r of rivals) {
         const p = predictions.get(lc(r));
-        if (p) rivalHist[lc(r)] = addPoint(rivalHist[lc(r)] || [], elapsed, p);
+        if (p) rivalHist[lc(r)] = Z.liveGraph.addPoint(rivalHist[lc(r)] || [], elapsed, p, scores.get(lc(r)));
         else rivalNotes[lc(r)] = "no submission yet";
       }
       Z.save(rivalHistKey, rivalHist);
@@ -196,17 +198,6 @@
     } finally {
       busy = false;
     }
-  }
-
-  function addPoint(points, elapsed, p) {
-    const out = points.slice();
-    const rating = p.effectiveRating + p.delta;
-    if (!out.length) out.push({ elapsed: 0, rating: p.effectiveRating });
-    const point = { elapsed, rating, rank: p.rank, delta: p.delta };
-    if (out.at(-1).elapsed === elapsed) out[out.length - 1] = point;
-    else out.push(point);
-    if (out.length > 400) out.splice(1, 1);
-    return out;
   }
 
   async function showFinal() {

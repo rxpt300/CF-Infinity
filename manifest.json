@@ -82,6 +82,7 @@
         "src/panel.js",
         "src/cf-api.js",
         "src/predict-cf.js",
+        "src/live-graph.js",
         "src/codeforces.js",
         "src/college-standings.js",
         "src/hack-standings.js",
